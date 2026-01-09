@@ -22,20 +22,20 @@ def collect_sensor_data():
     GPIO.setmode(GPIO.BCM)
     data = []
     start_time = time.time()
-    print("开始采集传感器数据...")
+    print("Start collecting sensor data...")
     while (time.time() - start_time) < COLLECTION_DURATION * 60:
         humidity, temperature = Adafruit_DHT.read(DHT_SENSOR, DHT_PIN)
         timestamp = pd.Timestamp.now()
         if humidity is not None and temperature is not None:
             data.append([timestamp, temperature, humidity])
-            print(f"{timestamp} - 温度: {temperature:.1f}°C, 湿度: {humidity:.1f}%")
+            print(f"{timestamp} - Temperature: {temperature:.1f}°C, Humidity: {humidity:.1f}%")
         else:
-            print("传感器读取失败，跳过本次采样")
+            print("Sensor reading failed, skipping this sampling.")
         time.sleep(SAMPLING_INTERVAL * 60)
     df = pd.DataFrame(data, columns=["timestamp", "temperature", "humidity"])
     df.to_csv(DATA_PATH, index=False)
     GPIO.cleanup()
-    print(f"数据采集完成，已保存至{DATA_PATH}")
+    print(f"Data collection completed, saved to {DATA_PATH}")
     return df
 
 def preprocess_data(df):
@@ -45,32 +45,31 @@ def preprocess_data(df):
     scaler = MinMaxScaler(feature_range=(0, 1))
     df["temp_normalized"] = scaler.fit_transform(df[["temp_smoothed"]])
     df["humid_normalized"] = scaler.fit_transform(df[["humid_smoothed"]])
-    print("数据预处理完成")
+    print("Data preprocessing completed.")
     return df, scaler
 
 def analyze_and_visualize(df):
     stats = df[["temperature", "humidity"]].describe()
-    print("=== 描述性统计结果 ===")
+    print("=== Descriptive Statistics Results ===")
     print(stats)
-    plt.rcParams["font.sans-serif"] = ["SimHei"]
     plt.figure(figsize=(12, 6))
     plt.subplot(2, 1, 1)
-    plt.plot(df["timestamp"], df["temperature"], label="原始温度", color="red", alpha=0.5)
-    plt.plot(df["timestamp"], df["temp_smoothed"], label="平滑后温度", color="darkred")
-    plt.title("温度时间序列趋势")
-    plt.ylabel("温度(°C)")
+    plt.plot(df["timestamp"], df["temperature"], label="Raw Temperature", color="red", alpha=0.5)
+    plt.plot(df["timestamp"], df["temp_smoothed"], label="Smoothed Temperature", color="darkred")
+    plt.title("Temperature Time Series Trend")
+    plt.ylabel("Temperature (°C)")
     plt.legend()
     plt.subplot(2, 1, 2)
-    plt.plot(df["timestamp"], df["humidity"], label="原始湿度", color="blue", alpha=0.5)
-    plt.plot(df["timestamp"], df["humid_smoothed"], label="平滑后湿度", color="darkblue")
-    plt.title("湿度时间序列趋势")
-    plt.xlabel("时间")
-    plt.ylabel("湿度(%)")
+    plt.plot(df["timestamp"], df["humidity"], label="Raw Humidity", color="blue", alpha=0.5)
+    plt.plot(df["timestamp"], df["humid_smoothed"], label="Smoothed Humidity", color="darkblue")
+    plt.title("Humidity Time Series Trend")
+    plt.xlabel("Time")
+    plt.ylabel("Humidity (%)")
     plt.legend()
     plt.tight_layout()
     plt.savefig("time_series_plot.png")
     plt.show()
-    print("可视化图表已保存为time_series_plot.png")
+    print("Visualization chart saved as time_series_plot.png")
 
 def linear_regression_prediction(df, predict_hours=12):
     df["hours"] = (df["timestamp"] - df["timestamp"].min()).dt.total_seconds() / 3600
@@ -82,7 +81,7 @@ def linear_regression_prediction(df, predict_hours=12):
     future_hours = np.array([[last_hour + i] for i in range(1, predict_hours + 1)])
     pred_humid_norm = model.predict(future_hours)
     mse = mean_squared_error(y_humid, model.predict(X))
-    print(f"线性回归MSE: {mse:.4f}")
+    print(f"Linear Regression MSE: {mse:.4f}")
     return future_hours, pred_humid_norm, model
 
 class LSTMModel(nn.Module):
@@ -143,9 +142,9 @@ def main():
     analyze_and_visualize(df)
     future_hours, lr_pred, lr_model = linear_regression_prediction(df)
     lstm_pred = lstm_prediction(df, scaler)
-    print("=== 预测结果 ===")
-    print(f"未来12小时湿度线性回归预测（归一化）: {lr_pred.flatten()}")
-    print(f"未来12小时湿度LSTM预测（实际值）: {lstm_pred.flatten()}")
+    print("=== Prediction Results ===")
+    print(f"Linear Regression Prediction (Normalized) for next 12 hours: {lr_pred.flatten()}")
+    print(f"LSTM Prediction (Actual Value) for next 12 hours: {lstm_pred.flatten()}")
 
 if __name__ == "__main__":
     main()
